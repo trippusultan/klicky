@@ -1,0 +1,10 @@
+{"position":"top","height":34,"modules-center":["custom/klicky","custom/other"],"custom/klicky": {
+  "exec": "$HOME/.config/waybar/klicky_waybar.py",
+  "return-type": "json",
+  "interval": 10,
+  "signal": 8,
+  "exec-on-event": false,
+  "on-click": "$HOME/.config/waybar/klicky_waybar.py toggle; pkill -RTMIN+8 waybar",
+  "on-scroll-up": "$HOME/.config/waybar/klicky_waybar.py up; pkill -RTMIN+8 waybar",
+  "on-scroll-down": "$HOME/.config/waybar/klicky_waybar.py down; pkill -RTMIN+8 waybar"
+},"custom/other":{"exec":"date +%S","signal":9}}

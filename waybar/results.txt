@@ -1,0 +1,20 @@
+409b09babc12c0892456801c36f75defb3c674ee
+Waybar v0.9.24
+sway version 1.9
+PASS 01-running (Klicky 80%)
+PASS 02-escaped-tooltip (Pack & Bells)
+PASS 03-pause-click (Klicky paused)
+PASS 04-scroll-keeps-pause (Klicky paused)
+PASS 05-resume-click (Klicky 85%)
+PASS 06-scroll-down (Klicky 80%)
+PASS 07-rapid-scroll-and-clamp (Klicky 100%)
+PASS 08-lower-limit (Klicky 0%)
+PASS 09-delay-before (Klicky 80%)
+PASS 11-delay-after (Klicky paused)
+Delayed click rendered in 2.43s; poll interval 10s.
+PASS 12-stopped (Klicky off)
+PASS 13-starting (Klicky ...)
+PASS 14-huge-volume-error (Klicky ?)
+PASS 15-missing-cli (Klicky ?)
+PASS 16-unresponsive-cli (Klicky ?)
+PASS 17-recovered (Klicky 80%)

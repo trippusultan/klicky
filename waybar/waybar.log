@@ -1,0 +1,91 @@
+[2026-12-02 23:22:14.277] [info] Using configuration file /tmp/klicky-evidence/waybar/config.jsonc
+[2026-12-02 23:22:14.281] [info] Unable to receive desktop appearance: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.portal.Desktop was not provided by any .service files
+[2026-12-02 23:22:14.281] [info] Using CSS file /tmp/klicky-evidence/waybar/style.css
+basic_string::_M_create
+[2026-12-02 23:22:14.288] [debug] Output detection done: HEADLESS-1 ()
+[2026-12-02 23:22:14.304] [debug] Cmd exited with code 0
+[2026-12-02 23:22:14.304] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:14.313] [debug] GTK widget tree:
+window#waybar.background.top.HEADLESS-1..mode-default:dir(ltr)
+  decoration:dir(ltr)
+  box.horizontal:dir(ltr)
+    box.horizontal.modules-left:dir(ltr)
+    box.horizontal.modules-center:dir(ltr)
+      widget:dir(ltr)
+        label#custom-klicky:dir(ltr)
+      widget:dir(ltr)
+        label#custom-other:dir(ltr)
+    box.horizontal.modules-right:dir(ltr)
+
+[2026-12-02 23:22:14.315] [info] Bar configured (width: 1280, height: 34) for output: HEADLESS-1
+[2026-12-02 23:22:14.397] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:14.397] [debug] Cmd exited with code 0
+[2026-12-02 23:22:15.737] [debug] Added child to reap list: 31876
+[2026-12-02 23:22:15.909] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:15.909] [debug] Reaped child with PID: 31876
+[2026-12-02 23:22:15.986] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:15.986] [debug] Cmd exited with code 0
+[2026-12-02 23:22:16.330] [debug] Added child to reap list: 31944
+[2026-12-02 23:22:16.499] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:16.520] [debug] Reaped child with PID: 31944
+[2026-12-02 23:22:16.620] [debug] Cmd exited with code 0
+[2026-12-02 23:22:16.620] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:16.665] [debug] Added child to reap list: 31989
+[2026-12-02 23:22:16.867] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:16.867] [debug] Reaped child with PID: 31989
+[2026-12-02 23:22:16.973] [debug] Cmd exited with code 0
+[2026-12-02 23:22:16.973] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:17.269] [debug] Added child to reap list: 32063
+[2026-12-02 23:22:17.414] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:17.415] [debug] Reaped child with PID: 32063
+[2026-12-02 23:22:17.494] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:17.494] [debug] Cmd exited with code 0
+[2026-12-02 23:22:17.768] [debug] Added child to reap list: 32107
+[2026-12-02 23:22:17.772] [debug] Added child to reap list: 32109
+[2026-12-02 23:22:17.777] [debug] Added child to reap list: 32111
+[2026-12-02 23:22:17.781] [debug] Added child to reap list: 32113
+[2026-12-02 23:22:17.785] [debug] Added child to reap list: 32115
+[2026-12-02 23:22:17.971] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:17.971] [debug] Reaped child with PID: 32107
+[2026-12-02 23:22:18.072] [debug] Cmd exited with code 0
+[2026-12-02 23:22:18.072] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.088] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.090] [debug] Reaped child with PID: 32113
+[2026-12-02 23:22:18.178] [debug] Cmd exited with code 0
+[2026-12-02 23:22:18.178] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.218] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.220] [debug] Reaped child with PID: 32115
+[2026-12-02 23:22:18.308] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.308] [debug] Cmd exited with code 0
+[2026-12-02 23:22:18.337] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.340] [debug] Reaped child with PID: 32109
+[2026-12-02 23:22:18.386] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.386] [debug] Reaped child with PID: 32111
+[2026-12-02 23:22:18.418] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.418] [debug] Cmd exited with code 0
+[2026-12-02 23:22:18.497] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.497] [debug] Cmd exited with code 0
+[2026-12-02 23:22:18.621] [debug] Added child to reap list: 32218
+[2026-12-02 23:22:18.782] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.782] [debug] Reaped child with PID: 32218
+[2026-12-02 23:22:18.881] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:18.881] [debug] Cmd exited with code 0
+[2026-12-02 23:22:19.204] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:19.204] [debug] Cmd exited with code 0
+[2026-12-02 23:22:19.577] [debug] Added child to reap list: 32285
+[2026-12-02 23:22:21.728] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:21.728] [debug] Reaped child with PID: 32285
+[2026-12-02 23:22:21.804] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:21.804] [debug] Cmd exited with code 0
+[2026-12-02 23:22:22.080] [debug] Cmd exited with code 0
+[2026-12-02 23:22:22.080] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:22.537] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:22.537] [debug] Cmd exited with code 0
+[2026-12-02 23:22:22.983] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:22.983] [debug] Cmd exited with code 0
+[2026-12-02 23:22:23.528] [debug] Cmd exited with code 0
+[2026-12-02 23:22:23.528] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:28.732] [debug] Cmd exited with code 0
+[2026-12-02 23:22:28.732] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:29.455] [debug] Received SIGCHLD in signalThread
+[2026-12-02 23:22:29.455] [debug] Cmd exited with code 0

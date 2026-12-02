@@ -1,0 +1,52 @@
+klicky --version klicky 0.7.0
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":false,"running":false,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+klicky started with 'eg-oreo' (volume: 0.8)
+[klicky] audio output: DeviceSinkConfig { channel_count: 2, sample_rate: 44100, buffer_size: Fixed(256), sample_format: F32 }
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+waybar ['toggle']
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":true,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+waybar [] {"text": "Klicky paused", "alt": "paused", "class": "paused", "percentage": 80, "tooltip": "Paused (resume with a click)\rSound pack: eg-oreo\rVolume: 80%"}
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":true,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+waybar ['down']
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":true,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.75}
+waybar ['toggle']
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.75}
+waybar ['up']
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+waybar [] {"text": "Klicky off", "alt": "stopped", "class": "stopped", "percentage": 80, "tooltip": "Stopped (start it with klicky service start)\rSound pack: eg-oreo\rVolume: 80%"}
+[klicky] audio output: DeviceSinkConfig { channel_count: 2, sample_rate: 44100, buffer_size: Fixed(256), sample_format: F32 }
+klicky started with 'eg-oreo' (volume: 0.8)
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+waybar [] {"text": "Klicky 80%", "alt": "running", "class": "running", "percentage": 80, "tooltip": "Running\rSound pack: eg-oreo\rVolume: 80%"}
+[klicky] audio output: DeviceSinkConfig { channel_count: 2, sample_rate: 44100, buffer_size: Fixed(256), sample_format: F32 }
+klicky started with 'eg-oreo' (volume: 0.8)
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+i3blocks ['toggle'] Klicky paused
+K paused
+#E5C07B
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":true,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+i3blocks [] Klicky paused
+K paused
+#E5C07B
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":true,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+i3blocks ['down'] Klicky paused
+K paused
+#E5C07B
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":true,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.75}
+i3blocks ['toggle'] Klicky 75%
+K 75%
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.75}
+i3blocks ['up'] Klicky 80%
+K 80%
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+i3blocks [] Klicky off
+K off
+#888888
+[klicky] audio output: DeviceSinkConfig { channel_count: 2, sample_rate: 44100, buffer_size: Fixed(256), sample_format: F32 }
+klicky started with 'eg-oreo' (volume: 0.8)
+klicky status --json {"autostart":false,"packs":["cherrymx-black-abs","cherrymx-black-pbt","cherrymx-blue-abs","cherrymx-blue-pbt","cherrymx-brown-abs","cherrymx-brown-pbt","cherrymx-red-abs","cherrymx-red-pbt","eg-crystal-purple","eg-oreo"],"paused":false,"process_exists":true,"running":true,"schema_version":1,"sound_pack":"eg-oreo","volume":0.800000011920929}
+i3blocks [] Klicky 80%
+K 80%
+PASS both adapters against the released CLI. Virtual evdev device, ALSA null, no systemd user service.

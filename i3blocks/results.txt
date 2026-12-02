@@ -1,0 +1,17 @@
+f7380c64dced0267e7b860e230d5763d0eec38d7
+i3blocks 1.4 © 2014 Vivien Didelot and contributors
+sway version 1.9
+PASS 01-running (Klicky 80%)
+PASS 03-pause-click (Klicky paused)
+PASS 04-scroll-keeps-pause (Klicky paused)
+PASS 05-resume-click (Klicky 85%)
+PASS 06-scroll-down (Klicky 80%)
+i3blocks 1.4 immediate five-event burst displayed 0.85; repeated actions also tested with 150ms spacing.
+PASS 07-rapid-scroll-and-clamp (Klicky 100%)
+PASS 08-lower-limit (Klicky 0%)
+PASS 12-stopped (Klicky off)
+PASS 13-starting (Klicky ...)
+PASS 14-huge-volume-error (Klicky ?)
+PASS 15-missing-cli (Klicky ?)
+PASS 16-unresponsive-cli (Klicky ?)
+PASS 17-recovered (Klicky 80%)

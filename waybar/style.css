@@ -1,0 +1,5 @@
+* {font:16px "DejaVu Sans";} window#waybar {background:#222;color:#fff;}#custom-klicky, #custom-other {padding:0 12px;}
+#custom-klicky.paused { color: #e5c07b; }
+#custom-klicky.stopped,
+#custom-klicky.starting { opacity: 0.6; }
+#custom-klicky.error { color: #e06c75; }
