@@ -11,6 +11,28 @@ ApplicationWindow {
     visible: true
     title: qsTr("Klicky Home")
     property bool lightAppearance: false
+    property bool libraryPage: false
+
+    function openLibrary() {
+        libraryPage = true
+        home.loadPacks()
+        searchPacks.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    function openHome() {
+        libraryPage = false
+        homeTab.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    readonly property var libraryPacks: {
+        const query = searchPacks.text.trim().toLocaleLowerCase()
+        const installed = home.installedPacks.filter(id => !packs.some(pack => pack.id === id))
+        const all = packs.concat(installed.map(id => ({
+            id: id, name: id, type: qsTr("Installed pack"), code: "♪", tint: "#ccc0d8"
+        })))
+        return all.filter(pack => (pack.name + " " + pack.type + " " + pack.id)
+                                  .toLocaleLowerCase().includes(query))
+    }
     property string previewPack: ""
     readonly property var packs: [
         { id: "eg-oreo", name: qsTr("Oreo"), type: qsTr("Tactile"), code: "OR", tint: "#ccc0d8", note: qsTr("A rounded tap with a soft return.") },
@@ -46,7 +68,7 @@ ApplicationWindow {
     }
 
     onActiveFocusItemChanged: {
-        if (library.opened)
+        if (libraryPage)
             revealFocusedItem(libraryScroll, activeFocusItem)
         else
             revealFocusedItem(scroll, activeFocusItem)
@@ -60,6 +82,11 @@ ApplicationWindow {
 
     function preview(id) {
         if (!canPreview) return
+        if (previewPlaying(id)) {
+            previewLoader.item.cancel()
+            previewPack = ""
+            return
+        }
         previewPack = id
         if (previewLoader.item)
             previewLoader.item.playPack(id, home.volumeLevel)
@@ -128,6 +155,9 @@ ApplicationWindow {
     component PackCard: Frame {
         id: card
         required property var pack
+        property bool showSelection: false
+        readonly property bool installed: home.installedPacks.includes(pack.id)
+        readonly property bool selected: home.confirmed && home.pack === pack.id
         padding: 9
         background: Rectangle {
             radius: 12
@@ -167,68 +197,107 @@ ApplicationWindow {
                 }
             }
             ActionButton {
-                text: window.previewPlaying(card.pack.id) ? qsTr("Playing") : qsTr("Preview")
+                text: window.previewPlaying(card.pack.id) ? qsTr("Stop preview") : qsTr("Preview")
                 Accessible.name: window.previewPlaying(card.pack.id)
-                                 ? qsTr("Playing %1, %2").arg(card.pack.name).arg(card.pack.type)
+                                 ? qsTr("Stop preview of %1, %2").arg(card.pack.name).arg(card.pack.type)
                                  : qsTr("Preview %1, %2").arg(card.pack.name).arg(card.pack.type)
+                visible: window.packs.some(pack => pack.id === card.pack.id)
                 enabled: window.canPreview
                 onClicked: window.preview(card.pack.id)
+            }
+            ActionButton {
+                visible: card.showSelection && card.installed && !card.selected
+                text: qsTr("Use pack")
+                Accessible.name: qsTr("Use %1, %2").arg(card.pack.name).arg(card.pack.type)
+                enabled: window.canControl
+                onClicked: home.choosePack(card.pack.id)
+            }
+            Label {
+                visible: card.showSelection && (card.selected || (!card.installed && !home.loadingPacks && !home.packListError))
+                text: card.selected ? qsTr("Selected") : qsTr("Not installed")
+                color: card.selected ? window.accent : window.muted
+                font.bold: card.selected
+                font.pixelSize: 12
             }
         }
     }
 
-    Dialog {
-        id: library
-        title: qsTr("Browse sound previews")
-        modal: true
-        property Item opener
-        function openFrom(button) {
-            opener = button
-            open()
-        }
-        onOpened: closePreviews.forceActiveFocus(Qt.TabFocusReason)
-        onClosed: if (opener) opener.forceActiveFocus(Qt.TabFocusReason)
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 32, 480)
-        footer: RowLayout {
-            spacing: 8
+    ScrollView {
+        id: libraryScroll
+        anchors.fill: parent
+        visible: window.libraryPage
+        contentWidth: availableWidth
+        contentHeight: libraryBody.implicitHeight + 32
+        clip: true
+
+        ColumnLayout {
+            id: libraryBody
+            x: window.gutter
+            y: 13
+            width: libraryScroll.availableWidth - 2 * window.gutter
+            spacing: 12
             Label {
-                id: previewError
                 Layout.fillWidth: true
-                Layout.leftMargin: 12
-                visible: text.length > 0
-                text: previewLoader.status === Loader.Error ? qsTr("Sound preview is unavailable.")
-                    : previewLoader.item ? previewLoader.item.notice : ""
-                color: window.statusColor
+                text: qsTr("Sound library")
+                color: window.ink
+                font.pixelSize: 36
+                font.weight: Font.Black
+                Accessible.role: Accessible.Heading
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Listen to a sample before selecting a pack.")
+                color: window.muted
                 wrapMode: Text.WordWrap
             }
-            Item { Layout.fillWidth: true; visible: !previewError.visible }
-            ActionButton {
-                id: closePreviews
-                Layout.margins: 12
-                text: qsTr("Close")
-                Accessible.name: qsTr("Close sound previews")
-                primary: true
-                onClicked: library.close()
-            }
-        }
-        palette.window: window.panel
-        palette.windowText: window.ink
-        height: Math.min(parent.height - 32, 460)
-        contentItem: ScrollView {
-            id: libraryScroll
-            contentWidth: availableWidth
-            clip: true
-            ColumnLayout {
-                width: libraryScroll.availableWidth
-                Repeater {
-                    model: window.packs
-                    PackCard {
-                        required property var modelData
-                        pack: modelData
-                        Layout.fillWidth: true
+            RowLayout {
+                Layout.fillWidth: true
+                TextField {
+                    id: searchPacks
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Search packs")
+                    Accessible.name: placeholderText
+                    color: window.ink
+                    placeholderTextColor: window.muted
+                    implicitHeight: 40
+                    background: Rectangle {
+                        radius: 10
+                        color: window.panel
+                        border.color: searchPacks.activeFocus ? window.focusRing : window.line
+                        border.width: searchPacks.activeFocus ? 2 : 1
                     }
+                }
+                ActionButton {
+                    text: qsTr("Refresh packs")
+                    enabled: !home.loadingPacks
+                    onClicked: home.loadPacks()
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                color: window.muted
+                wrapMode: Text.WordWrap
+                text: home.loadingPacks ? qsTr("Checking installed packs…")
+                    : home.packListError || home.notice
+                    || (previewLoader.item ? previewLoader.item.notice : "")
+                    || (!home.confirmed ? qsTr("Start Klicky to select a pack.") : "")
+                Accessible.name: text
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: window.libraryPacks.length === 0
+                text: qsTr("No matching packs. Try a different search.")
+                color: window.muted
+                wrapMode: Text.WordWrap
+            }
+            Repeater {
+                model: window.libraryPacks
+                PackCard {
+                    required property var modelData
+                    pack: modelData
+                    showSelection: true
+                    Layout.fillWidth: true
                 }
             }
         }
@@ -286,29 +355,30 @@ ApplicationWindow {
             x: window.gutter
             y: 52
             spacing: 8
-            Rectangle {
-                implicitWidth: homeTab.implicitWidth + 30
-                implicitHeight: 37
-                radius: 10
-                color: window.lightAppearance ? "#e8d8f0" : "#40344b"
-                Label {
-                    id: homeTab
-                    anchors.centerIn: parent
-                    text: qsTr("⌂  Home")
-                    color: window.accent
-                    font.bold: true
-                    Accessible.name: qsTr("Home, current page")
+            ActionButton {
+                id: homeTab
+                text: qsTr("⌂  Home")
+                Accessible.name: window.libraryPage ? qsTr("Home") : qsTr("Home, current page")
+                onClicked: window.openHome()
+                background: Rectangle {
+                    radius: 10
+                    color: !window.libraryPage
+                           ? (window.lightAppearance ? "#e8d8f0" : "#40344b")
+                           : (homeTab.hovered ? window.hover : "transparent")
+                    border.color: homeTab.visualFocus ? window.focusRing : "transparent"
                 }
             }
             ActionButton {
                 id: libraryTab
                 text: qsTr("▤  Sound library")
-                Accessible.name: qsTr("Sound library")
-                onClicked: library.openFrom(libraryTab)
+                Accessible.name: window.libraryPage ? qsTr("Sound library, current page") : qsTr("Sound library")
+                onClicked: window.openLibrary()
                 background: Rectangle {
                     radius: 10
-                    color: parent.hovered ? window.hover : "transparent"
-                    border.color: parent.visualFocus ? window.focusRing : "transparent"
+                    color: window.libraryPage
+                           ? (window.lightAppearance ? "#e8d8f0" : "#40344b")
+                           : (libraryTab.hovered ? window.hover : "transparent")
+                    border.color: libraryTab.visualFocus ? window.focusRing : "transparent"
                 }
             }
         }
@@ -316,6 +386,7 @@ ApplicationWindow {
 
     ScrollView {
         id: scroll
+        visible: !window.libraryPage
         anchors.fill: parent
         contentWidth: availableWidth
         contentHeight: body.implicitHeight + 48
@@ -461,9 +532,9 @@ ApplicationWindow {
                         }
                         ActionButton {
                             visible: Boolean(window.selectedPack)
-                            text: window.selectedPack && window.previewPlaying(window.selectedPack.id) ? qsTr("Playing") : qsTr("▶ Preview")
+                            text: window.selectedPack && window.previewPlaying(window.selectedPack.id) ? qsTr("Stop preview") : qsTr("▶ Preview")
                             Accessible.name: window.selectedPack && window.previewPlaying(window.selectedPack.id)
-                                             ? qsTr("Playing selected sound pack") : qsTr("Preview selected sound pack")
+                                             ? qsTr("Stop preview of selected sound pack") : qsTr("Preview selected sound pack")
                             primary: true
                             contentItem: Label {
                                 text: parent.text
@@ -687,7 +758,7 @@ ApplicationWindow {
                     id: browseLibrary
                     text: qsTr("Browse library →")
                     implicitHeight: 31
-                    onClicked: library.openFrom(browseLibrary)
+                    onClicked: window.openLibrary()
                     contentItem: Label {
                         text: parent.text
                         color: window.accent

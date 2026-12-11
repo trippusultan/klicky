@@ -22,6 +22,9 @@ class Home : public QObject {
     Q_PROPERTY(QString playback MEMBER playback NOTIFY changed)
     Q_PROPERTY(QString output MEMBER output NOTIFY changed)
     Q_PROPERTY(QString pack MEMBER pack NOTIFY changed)
+    Q_PROPERTY(QStringList installedPacks MEMBER installedPacks NOTIFY changed)
+    Q_PROPERTY(QString packListError MEMBER packListError NOTIFY changed)
+    Q_PROPERTY(bool loadingPacks MEMBER loadingPacks NOTIFY changed)
     Q_PROPERTY(QString notice MEMBER notice NOTIFY changed)
     Q_PROPERTY(bool confirmed MEMBER confirmed NOTIFY changed)
     Q_PROPERTY(bool paused MEMBER paused NOTIFY changed)
@@ -79,6 +82,20 @@ public slots:
         if (stage == Stage::Idle) readPlayback();
     }
 
+    void loadPacks() {
+        if (loadingPacks) return;
+        loadingPacks = true;
+        packListError.clear();
+        if (stage == Stage::Idle) begin(Stage::Packs, {"list"});
+        else packsRequested = true;
+        emit changed();
+    }
+
+    void choosePack(const QString &name) {
+        if (confirmed && name != pack && installedPacks.contains(name))
+            request({"switch", "--", name});
+    }
+
     void togglePause() {
         if (confirmed) request({paused ? "resume" : "pause"});
     }
@@ -120,11 +137,14 @@ signals:
     void changed();
 
 private:
-    enum class Stage { Idle, Playback, Audio, Outputs, Write };
+    enum class Stage { Idle, Playback, Audio, Outputs, Packs, Write };
     Stage stage = Stage::Idle;
     QString playback = tr("Checking engine");
     QString output = tr("Awaiting confirmed output");
     QString pack;
+    QStringList installedPacks;
+    QString packListError;
+    bool loadingPacks = false, packsRequested = false;
     QString notice;
     bool confirmed = false, paused = false, writing = false;
     bool outputAvailable = false, canRetry = false;
@@ -177,6 +197,14 @@ private:
         begin(Stage::Write, args);
     }
 
+    void sendNext() {
+        if (!pending.isEmpty()) {
+            sendPending();
+        } else if (std::exchange(packsRequested, false)) {
+            begin(Stage::Packs, {"list"});
+        }
+    }
+
     void unavailable(QString reason) {
         confirmed = false;
         writing = false;
@@ -192,6 +220,7 @@ private:
         pack.clear();
         notice = writeFailure.isEmpty() ? reason : writeFailure + " " + reason;
         writeFailure.clear();
+        sendNext();
         emit changed();
     }
 
@@ -201,6 +230,30 @@ private:
         if (previous == Stage::Idle) return;
         const auto bytes = process.readAllStandardOutput();
         process.readAllStandardError();
+        if (previous == Stage::Packs) {
+            loadingPacks = false;
+            if (success && !timedOut && bytes.size() <= 64 * 1024) {
+                QStringList found;
+                for (auto line : QString::fromUtf8(bytes).split('\n', Qt::SkipEmptyParts)) {
+#ifdef Q_OS_WIN
+                    if (line.endsWith('\r')) line.chop(1);
+#else
+                    if (!line.startsWith("  ")) continue;
+                    line.remove(0, 2);
+                    if (line.endsWith(" (active)")) line.chop(9);
+#endif
+                    if (!line.isEmpty()) found.append(line);
+                }
+                found.removeDuplicates();
+                installedPacks = found;
+            } else {
+                installedPacks.clear();
+                packListError = tr("Could not list installed packs. Refresh packs to try again.");
+            }
+            sendNext();
+            emit changed();
+            return;
+        }
         if (previous == Stage::Outputs) {
             const auto data = QJsonDocument::fromJson(bytes).object();
             if (success && !timedOut && bytes.size() <= 64 * 1024 && data["schema_version"].toInt() == 1
@@ -220,7 +273,7 @@ private:
             } else {
                 notice = tr("Could not list audio outputs. Try opening the picker again.");
             }
-            if (!pending.isEmpty()) sendPending();
+            sendNext();
             emit changed();
             return;
         }
@@ -312,6 +365,8 @@ private:
             notice = std::exchange(writeFailure, {});
             if (std::exchange(outputsRequested, false) && canChooseOutput)
                 begin(Stage::Outputs, {"audio", "outputs"});
+            else
+                sendNext();
         }
         emit changed();
     }
