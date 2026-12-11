@@ -16,3 +16,7 @@ Pack previews use short clips from the published prototype, converted to PCM WAV
 The window refreshes state while visible. Playback controls become available after the engine confirms its state. A failed or timed-out write triggers a fresh read before another change can be sent. Closing the window ends its queries while leaving the existing engine running.
 
 For the engine commands and status formats, see the [CLI reference](../../docs/CLI.md). For setup, see the [Windows guide](../../docs/WINDOWS.md) or [Linux installation guide](../../docs/INSTALLATION.md#linux-from-source).
+
+## Sound library
+
+Search bundled samples and installed packs. Preview and Stop preview leave the selected pack unchanged. Use pack requests a live switch through the CLI. The Selected label updates after the engine confirms the new pack. Installed packs with no bundled sample can still be selected.
