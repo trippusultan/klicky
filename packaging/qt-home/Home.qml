@@ -130,6 +130,157 @@ ApplicationWindow {
         }
     }
 
+    Dialog {
+        id: importPanel
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 32, 458)
+        height: Math.min(parent.height - 32, importBody.implicitHeight + 100)
+        padding: 20
+        modal: true
+        focus: true
+        closePolicy: packImport.busy ? Popup.NoAutoClose : Popup.CloseOnEscape
+        onOpened: choosePack.forceActiveFocus(Qt.TabFocusReason)
+        onClosed: {
+            packImport.reset()
+            importButton.forceActiveFocus(Qt.TabFocusReason)
+        }
+        function focusResult() {
+            if (!opened || packImport.busy) return
+            const next = packImport.ready ? addPack : packImport.added ? closeImport : choosePack
+            next.forceActiveFocus(Qt.TabFocusReason)
+        }
+        function pickerClosed() {
+            if (!opened || !window.active) return
+            if (!window.activeFocusItem) window.requestActivate()
+            Qt.callLater(importPanel.focusResult)
+        }
+        Connections {
+            target: packImport
+            function onChanged() { Qt.callLater(importPanel.focusResult) }
+        }
+        Connections {
+            target: window
+            enabled: importPanel.opened
+            function onActiveFocusItemChanged() {
+                window.revealFocusedItem(importScroll, window.activeFocusItem)
+            }
+        }
+        background: Rectangle {
+            color: window.panel
+            radius: 18
+            border.color: window.line
+        }
+        contentItem: ScrollView {
+            id: importScroll
+            clip: true
+            contentWidth: availableWidth
+            ColumnLayout {
+                id: importBody
+                width: importScroll.availableWidth
+                spacing: window.height < 480 ? 8 : 12
+                Label {
+                    text: qsTr("Import a pack folder")
+                    font.bold: true
+                    font.pixelSize: 22
+                    color: window.ink
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Use a private local copy with config.json and sound.ogg. Keep it unchanged.")
+                    color: window.muted
+                    wrapMode: Text.WordWrap
+                }
+                ActionButton {
+                    id: choosePack
+                    Accessible.description: packImport.message
+                    text: qsTr("Choose folder…")
+                    enabled: !packImport.busy
+                    primary: !packImport.ready && !packImport.added
+                    onClicked: {
+                        if (chooser.item) chooser.item.open()
+                        else chooser.active = true
+                    }
+                    Loader {
+                        id: chooser
+                        active: false
+                        source: "ChooseFolder.qml"
+                        onLoaded: item.open()
+                        Connections {
+                            target: chooser.item
+                            function onRejected() { Qt.callLater(importPanel.pickerClosed) }
+                            function onAccepted() { Qt.callLater(importPanel.pickerClosed) }
+                        }
+                    }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: summary.implicitHeight + 24
+                    color: window.color
+                    radius: 12
+                    ColumnLayout {
+                        id: summary
+                        x: 12
+                        y: 12
+                        width: parent.width - 24
+                        spacing: 4
+                        Label {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            text: packImport.added ? qsTr("%1 added").arg(packImport.name) : packImport.name
+                            textFormat: Text.PlainText
+                            elide: Text.ElideMiddle
+                            font.bold: true
+                            color: window.accent
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: chooser.status === Loader.Error ? qsTr("Folder picker unavailable. Check Qt Quick Dialogs.")
+                                : packImport.message || qsTr("Nothing selected. Existing packs will never be replaced.")
+                            textFormat: Text.PlainText
+                            color: window.ink
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+                RowLayout {
+                    ActionButton {
+                        text: qsTr("Pack folder")
+                        enabled: !packImport.busy
+                        onClicked: packImport.openFolder()
+                    }
+                    ActionButton {
+                        text: qsTr("Format guide")
+                        Accessible.name: qsTr("Format guide, opens in browser")
+                        onClicked: Qt.openUrlExternally("https://github.com/Muneer320/klicky/blob/master/docs/SOUND_PACKS.md")
+                    }
+                }
+            }
+        }
+        footer: RowLayout {
+            spacing: 8
+            Item { Layout.fillWidth: true }
+            ActionButton {
+                id: closeImport
+                Layout.bottomMargin: 16
+                text: qsTr("Close")
+                Accessible.name: qsTr("Close pack import")
+                enabled: !packImport.busy
+                onClicked: importPanel.close()
+            }
+            ActionButton {
+                id: addPack
+                Layout.rightMargin: 20
+                Layout.bottomMargin: 16
+                text: qsTr("Add pack")
+                Accessible.description: packImport.name + ". " + packImport.message
+                enabled: packImport.ready
+                primary: true
+                onClicked: packImport.add()
+            }
+        }
+    }
+
     component PackCard: Frame {
         id: card
         required property var pack
@@ -286,6 +437,17 @@ ApplicationWindow {
             width: parent.width
             height: 1
             color: window.line
+        }
+        ActionButton {
+            id: importButton
+            anchors.right: parent.right
+            anchors.rightMargin: window.gutter
+            y: 52
+            implicitHeight: 37
+            horizontalPadding: window.width < 470 ? 8 : 14
+            text: window.width < 470 ? qsTr("Import") : qsTr("Import a folder")
+            Accessible.name: qsTr("Import a folder")
+            onClicked: importPanel.open()
         }
         RowLayout {
             x: window.gutter

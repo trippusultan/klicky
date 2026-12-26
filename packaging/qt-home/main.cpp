@@ -18,6 +18,8 @@
 #include <limits>
 #include <utility>
 
+#include "PackImport.h"
+
 class Home : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString playback MEMBER playback NOTIFY changed)
@@ -345,11 +347,14 @@ int main(int argc, char **argv) {
     const auto path = parser.isSet(cli) ? parser.value(cli) : QStandardPaths::findExecutable("klicky");
     if (!QFileInfo(path).isAbsolute() || !QFileInfo(path).isExecutable())
         qWarning("Klicky CLI unavailable. Put it on PATH or pass --cli with an absolute path.");
-    Home home(QFileInfo(path).isAbsolute() && QFileInfo(path).isExecutable() ? path : QString());
+    const auto executable = QFileInfo(path).isAbsolute() && QFileInfo(path).isExecutable() ? path : QString();
+    Home home(executable);
     // Overlap the first CLI process launch with QML construction.
     home.refresh();
+    PackImport importer(executable);
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("home", &home);
+    engine.rootContext()->setContextProperty("packImport", &importer);
     engine.load(QUrl("qrc:/KlickyHome/Home.qml"));
     return engine.rootObjects().isEmpty() ? 1 : app.exec();
 }
