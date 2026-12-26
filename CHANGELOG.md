@@ -64,7 +64,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Limit Edge asset metadata to filenames, sizes and hashes and derive the public revision from the verified checkout ([#505](https://github.com/Muneer320/klicky/pull/505)).
+- Limit Edge asset metadata to filenames, sizes and hashes, derive the public revision directly from Git and verify the run, attempt and tree before extraction ([#505](https://github.com/Muneer320/klicky/pull/505), [#498](https://github.com/Muneer320/klicky/issues/498)).
 
 - Reject quiet CLI replies that contradict a Snooze request or cancellation ([#489](https://github.com/Muneer320/klicky/issues/489)).
 

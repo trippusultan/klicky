@@ -66,14 +66,28 @@ class EdgeTests(unittest.TestCase):
         for key, value in (("GITHUB_REPOSITORY", "fork/klicky"), ("GITHUB_EVENT_NAME", "pull_request"),
                            ("GITHUB_REF", "refs/tags/v1"), ("GITHUB_REF_PROTECTED", "false")):
             with self.subTest(key=key), self.assertRaises(ValueError):
-                edge.trusted({**self.env, key: value})
+                edge.require_trusted({**self.env, key: value}, REV)
 
     def test_checkout_must_match_event(self):
-        with patch.object(edge, "git", return_value=REV) as git:
-            self.assertEqual(edge.trusted(self.env), REV)
-            git.assert_called_once_with("rev-parse", "HEAD")
-            with self.assertRaisesRegex(ValueError, "wrong checkout"):
-                edge.trusted({**self.env, "GITHUB_SHA": OLD})
+        for command in ("plan", "stage", "verify", "publish"):
+            with self.subTest(command=command), patch("sys.argv", ["edge.py", command]), \
+                    patch.dict(edge.os.environ, self.env, clear=True), \
+                    patch.object(edge, "git", return_value=OLD) as git:
+                with self.assertRaisesRegex(ValueError, "wrong checkout"):
+                    edge.main()
+                git.assert_called_once_with("rev-parse", "HEAD")
+
+    def test_stage_uses_checkout_identity_and_only_public_run_fields(self):
+        env = dict(self.env, VERIFIED_MANIFEST=self.expected, GH_TOKEN="private")
+        with patch("sys.argv", ["edge.py", "stage"]), patch.dict(edge.os.environ, env, clear=True), \
+                patch.object(edge, "git", side_effect=[REV, TREE]) as git, \
+                patch.object(Path, "read_text", return_value=f'[package]\nversion = "{VERSION}"'), \
+                patch.object(edge, "stage", return_value="digest") as stage, patch("builtins.print"):
+            edge.main()
+            self.assertEqual([c.args for c in git.call_args_list],
+                             [("rev-parse", "HEAD"), ("rev-parse", "HEAD^{tree}")])
+            stage.assert_called_once_with(Path("candidate"), Path("edge-dist"), self.expected,
+                                          REV, TREE, VERSION, "42", "1")
 
     def test_public_manifest_allowlist(self):
         source = json.loads(self.manifest.read_bytes())
@@ -162,12 +176,23 @@ class EdgeTests(unittest.TestCase):
         self.assertEqual(resumed["watermark"], REV)
         self.assertEqual(len(resumed["history"]), 1)
 
-    def test_only_verified_run_can_publish(self):
+    def test_handoff_and_publish_require_the_same_run_attempt_and_tree(self):
         self.stage()
-        with patch.object(edge, "git", return_value=REV), patch.object(edge, "api") as api:
-            with self.assertRaisesRegex(ValueError, "different qualification run"):
-                edge.publish(self.dist, dict(self.env, GITHUB_RUN_ID="43"))
-            api.assert_not_called()
+        with patch.object(edge, "git", return_value=TREE):
+            info, _ = edge.verify_run(self.dist, self.env, REV)
+            self.assertEqual(info["revision"], REV)
+        for override, tree in (({"GITHUB_RUN_ID": "43"}, TREE),
+                               ({"GITHUB_RUN_ATTEMPT": "2"}, TREE), ({}, OLD)):
+            for action in ("verify", "publish"):
+                with self.subTest(action=action, override=override, tree=tree), \
+                        patch("sys.argv", ["edge.py", action]), \
+                        patch.dict(edge.os.environ, {**self.env, **override}, clear=True), \
+                        patch.object(edge, "Path", return_value=self.dist), \
+                        patch.object(edge, "git", side_effect=[REV, tree]), \
+                        patch.object(edge, "api") as api:
+                    with self.assertRaisesRegex(ValueError, "different qualification run"):
+                        edge.main()
+                    api.assert_not_called()
 
     def publish(self, fault=None):
         info, hashes = self.stage()
