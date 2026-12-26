@@ -46,12 +46,21 @@ pub(crate) enum Error<'a> {
     MissingClip(usize, &'a str),
 }
 
-pub(crate) type Mapping = HashMap<String, Arc<Vec<i16>>>;
+/// Retain the original choices so a replacement never inherits resolved audio.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Mapping<'a> {
+    pub request: Request<'a>,
+    // A present None is explicit silence. An absent selected key is silent by omission.
+    pub samples: HashMap<String, Option<Arc<Vec<i16>>>>,
+}
 
 /// Build a separate candidate. No lookup can observe a previous override.
-pub(crate) fn resolve<'a>(base: &SoundPack, request: Request<'a>) -> Result<Mapping, Error<'a>> {
+pub(crate) fn resolve<'a>(
+    base: &SoundPack,
+    request: Request<'a>,
+) -> Result<Mapping<'a>, Error<'a>> {
     let entries = match (request.mode, request.entries) {
-        ("clear", None) => return Ok(base.samples.clone()),
+        ("clear", None) => &[][..],
         ("selected", Some([])) => return Err(Error::EmptySelection),
         ("selected" | "fallback", Some(entries)) => entries,
         ("selected" | "fallback" | "clear", _) => return Err(Error::InvalidShape),
@@ -62,10 +71,13 @@ pub(crate) fn resolve<'a>(base: &SoundPack, request: Request<'a>) -> Result<Mapp
     }
 
     let mut seen = HashSet::with_capacity(entries.len());
-    let mut resolved = if request.mode == "fallback" {
-        base.samples.clone()
+    let mut samples = if matches!(request.mode, "fallback" | "clear") {
+        base.samples
+            .iter()
+            .map(|(key, pcm)| (key.clone(), Some(Arc::clone(pcm))))
+            .collect()
     } else {
-        Mapping::with_capacity(entries.len())
+        HashMap::with_capacity(entries.len())
     };
     for (index, &(target, source)) in entries.iter().enumerate() {
         if KEYS.binary_search(&target).is_err() {
@@ -76,7 +88,7 @@ pub(crate) fn resolve<'a>(base: &SoundPack, request: Request<'a>) -> Result<Mapp
         }
         let id = match source {
             Source::Silent => {
-                resolved.remove(target);
+                samples.insert(target.to_owned(), None);
                 continue;
             }
             Source::Base => target,
@@ -88,9 +100,9 @@ pub(crate) fn resolve<'a>(base: &SoundPack, request: Request<'a>) -> Result<Mapp
             .get(id)
             .filter(|clip| !clip.is_empty())
             .ok_or(Error::MissingClip(index, id))?;
-        resolved.insert(target.to_owned(), Arc::clone(clip));
+        samples.insert(target.to_owned(), Some(Arc::clone(clip)));
     }
-    Ok(resolved)
+    Ok(Mapping { request, samples })
 }
 
 #[cfg(test)]
@@ -130,8 +142,11 @@ mod tests {
         }
         for (mode, entries) in [("clear", None), ("fallback", Some([].as_slice()))] {
             let result = resolve(&base, Request { mode, entries }).unwrap();
-            assert_eq!(result, base.samples);
-            assert!(Arc::ptr_eq(&result["Space"], &base.samples["Space"]));
+            assert_eq!(result.samples.len(), base.samples.len());
+            assert_eq!(result.request.mode, mode);
+            for (key, pcm) in &base.samples {
+                assert!(Arc::ptr_eq(result.samples[key].as_ref().unwrap(), pcm));
+            }
         }
     }
 
@@ -139,7 +154,9 @@ mod tests {
     fn count_is_bounded_before_target_validation() {
         let mut entries: Vec<_> = KEYS.iter().map(|&id| (id, Silent)).collect();
         assert_eq!(entries.len(), 104);
-        assert!(resolve(&pack(), selected(&entries)).unwrap().is_empty());
+        let result = resolve(&pack(), selected(&entries)).unwrap();
+        assert_eq!(result.samples.len(), KEYS.len());
+        assert!(result.samples.values().all(Option::is_none));
         entries.push(("invalid", Silent));
         assert_eq!(
             resolve(&pack(), selected(&entries)),
@@ -173,9 +190,12 @@ mod tests {
             selected(&[("Return", Clip("Space")), ("KpReturn", Clip("Space"))]),
         )
         .unwrap();
-        assert_eq!(mapping.len(), 2);
+        assert_eq!(mapping.samples.len(), 2);
         for target in ["Return", "KpReturn"] {
-            assert!(Arc::ptr_eq(&mapping[target], &base.samples["Space"]));
+            assert!(Arc::ptr_eq(
+                mapping.samples[target].as_ref().unwrap(),
+                &base.samples["Space"]
+            ));
         }
     }
 
@@ -191,10 +211,62 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(!mapping.contains_key("Space"));
-        assert!(Arc::ptr_eq(&mapping["KpReturn"], &base.samples["Space"]));
-        assert!(Arc::ptr_eq(&mapping["Return"], &base.samples["Return"]));
+        assert_eq!(mapping.samples["Space"], None);
+        assert!(Arc::ptr_eq(
+            mapping.samples["KpReturn"].as_ref().unwrap(),
+            &base.samples["Space"]
+        ));
+        assert!(Arc::ptr_eq(
+            mapping.samples["Return"].as_ref().unwrap(),
+            &base.samples["Return"]
+        ));
         assert!(!base.samples.contains_key("KpReturn"));
+    }
+
+    #[test]
+    fn explicit_silence_survives_replacement_without_filling_absent_keys() {
+        let entries = [
+            ("Space", Silent),
+            ("Return", Base),
+            ("KpReturn", Clip("Space")),
+        ];
+        let first = resolve(&pack(), selected(&entries)).unwrap();
+        let mut next = pack();
+        next.samples.insert("Return".into(), Arc::new(vec![3]));
+        next.samples.insert("Space".into(), Arc::new(vec![4]));
+        next.samples.insert("Tab".into(), Arc::new(vec![5]));
+        let second = resolve(&next, first.request).unwrap();
+        assert_eq!(second.request, selected(&entries));
+        assert_eq!(second.samples.get("Space"), Some(&None));
+        assert!(!second.samples.contains_key("Tab"));
+        for (key, original) in [("Return", "Return"), ("KpReturn", "Space")] {
+            let pcm = second.samples[key].as_ref().unwrap();
+            assert!(Arc::ptr_eq(pcm, &next.samples[original]));
+            assert!(!Arc::ptr_eq(pcm, first.samples[key].as_ref().unwrap()));
+        }
+    }
+
+    #[test]
+    fn fallback_keeps_silence_when_a_missing_key_appears_in_the_new_base() {
+        let entries = [("KpReturn", Silent)];
+        let first = resolve(
+            &pack(),
+            Request {
+                mode: "fallback",
+                entries: Some(&entries),
+            },
+        )
+        .unwrap();
+        assert_eq!(first.samples.get("KpReturn"), Some(&None));
+        let mut next = pack();
+        next.samples.insert("KpReturn".into(), Arc::new(vec![7]));
+        next.samples.insert("KeyA".into(), Arc::new(vec![8]));
+        let second = resolve(&next, first.request).unwrap();
+        assert_eq!(second.samples.get("KpReturn"), Some(&None));
+        assert!(Arc::ptr_eq(
+            second.samples["KeyA"].as_ref().unwrap(),
+            &next.samples["KeyA"]
+        ));
     }
 
     #[test]
@@ -202,18 +274,21 @@ mod tests {
         let request = selected(&[("Return", Base), ("KpReturn", Clip("Space"))]);
         let prepare = |base: SoundPack, request| {
             let mapping = resolve(&base, request)?;
-            Ok::<_, Error>((base, request, mapping))
+            Ok::<_, Error>((base, mapping))
         };
         let mut active = prepare(pack(), request).unwrap();
         let old = active.0.samples.clone();
         let mut replacement = pack();
         replacement.samples.remove("Space");
-        let result = prepare(replacement, active.1).map(|candidate| active = candidate);
+        let result = prepare(replacement, active.1.request).map(|candidate| active = candidate);
         assert_eq!(result, Err(MissingClip(1, "Space")));
-        assert_eq!(active.1, request);
+        assert_eq!(active.1.request, request);
         for (target, id) in [("Return", "Return"), ("KpReturn", "Space")] {
             assert!(Arc::ptr_eq(&old[id], &active.0.samples[id]));
-            assert!(Arc::ptr_eq(&old[id], &active.2[target]));
+            assert!(Arc::ptr_eq(
+                &old[id],
+                active.1.samples[target].as_ref().unwrap()
+            ));
         }
     }
 }

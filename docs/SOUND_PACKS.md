@@ -375,8 +375,10 @@ Return use the original Space buffer.
 
 Selected mode silences omitted keys and requires at least one entry, which
 may itself be silent. Fallback leaves omitted keys unchanged and accepts an
-empty list. Clear takes no list and restores the base mapping. A failed
-resolution returns no partial mapping.
+empty list. Clear takes no list and restores the base mapping. The result
+distinguishes explicit silence from an absent key and retains the original
+request. Resolve that request against a replacement pack before switching.
+If resolution fails, keep the previous pack, request and buffers together.
 
 ## Supported key names
 
