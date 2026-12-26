@@ -1,10 +1,12 @@
 #include "../PackImport.h"
 
 #include <QDir>
+#include <QDesktopServices>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextStream>
@@ -26,6 +28,8 @@ static int fixture(const QStringList &args, const QString &root) {
                           {"bundled_sounds_dirs", QJsonArray{QDir().relativeFilePath(root + "/bundled")}},
                           {"package_private_root", QJsonValue::Null}};
         if (QFile::exists(root + "/store")) paths["package_private_root"] = root;
+        if (QFile::exists(root + "/overlap")) paths["bundled_sounds_dirs"] = QJsonArray{QDir::tempPath()};
+        if (QFile::exists(root + "/parent")) paths["bundled_sounds_dirs"] = QJsonArray{root + "/user"};
         QTextStream(stdout) << QJsonDocument(paths).toJson();
         return 0;
     }
@@ -44,6 +48,8 @@ class PackImportTest : public QObject {
     QTemporaryDir root;
     const QString source = root.filePath("Click");
     const QString destination = root.filePath("user/sounds/Click");
+    QUrl opened;
+    Q_INVOKABLE void recordFolder(const QUrl &url) { opened = url; }
 
     static void write(const QString &path, const QByteArray &bytes) {
         QFile file(path);
@@ -59,6 +65,7 @@ class PackImportTest : public QObject {
 private slots:
     void initTestCase() {
         QVERIFY(root.isValid());
+        QDesktopServices::setUrlHandler("file", this, "recordFolder");
         qputenv("KLICKY_IMPORT_FIXTURE", root.path().toUtf8());
         QVERIFY(QDir().mkpath(source));
         write(source + "/config.json", "{}");
@@ -132,6 +139,31 @@ private slots:
         QVERIFY(!QFile::exists(destination));
     }
 
+    void keepsStagingPrivateAndRespectsAnotherWriter() {
+        PackImport importer(QCoreApplication::applicationFilePath());
+        const QUrl url = QUrl::fromLocalFile(source);
+        write(root.filePath("overlap"), "1");
+        importer.check(url);
+        QTRY_VERIFY(!importer.busy());
+        QVERIFY(!importer.ready());
+        QVERIFY(QFile::remove(root.filePath("overlap")));
+        write(root.filePath("parent"), "1");
+        importer.check(url);
+        QTRY_VERIFY(importer.ready());
+        importer.add();
+        QTRY_VERIFY(!importer.busy());
+        QVERIFY(!importer.added());
+        QVERIFY(QFile::remove(root.filePath("parent")));
+        QLockFile lock(root.filePath("user/.klicky-import.lock"));
+        QVERIFY(lock.tryLock());
+        importer.check(url);
+        QTRY_VERIFY(importer.ready());
+        importer.add();
+        QTRY_VERIFY(!importer.busy());
+        QVERIFY(!importer.added());
+        QVERIFY(!QFile::exists(destination));
+    }
+
     void rechecksCompanionsAndNeverReplacesAnEmptyFolder() {
         PackImport importer(QCoreApplication::applicationFilePath());
         const QUrl url = QUrl::fromLocalFile(source);
@@ -166,10 +198,23 @@ private slots:
     void installsOnlyTheReviewedCopy() {
         PackImport importer(QCoreApplication::applicationFilePath());
         const QUrl url = QUrl::fromLocalFile(source);
+        const auto library = root.filePath("user/sounds");
+        QVERIFY(QDir().mkpath(library));
         importer.check(url);
         QTRY_VERIFY(importer.ready());
+        const auto confirmation = importer.message();
+        importer.openFolder();
+        QTRY_VERIFY(!importer.busy());
+        QCOMPARE(opened, QUrl::fromLocalFile(library));
+        QVERIFY(importer.ready());
+        QCOMPARE(importer.message(), confirmation);
         importer.add();
         QTRY_VERIFY(importer.added());
+        const auto success = importer.message();
+        importer.openFolder();
+        QTRY_VERIFY(!importer.busy());
+        QVERIFY(importer.added());
+        QCOMPARE(importer.message(), success);
         for (const QString name : {"/config.json", "/sound.ogg", "/LICENSE.md"}) {
             QVERIFY(!read(source + name).isEmpty());
             QCOMPARE(read(source + name), read(destination + name));
@@ -180,6 +225,10 @@ private slots:
         QVERIFY(!importer.ready());
         QCOMPARE(read(destination + "/sound.ogg"), QByteArray("audio"));
         QVERIFY(!QFile::exists(root.filePath("user/config.toml")));
+    }
+
+    void cleanupTestCase() {
+        QDesktopServices::unsetUrlHandler("file");
     }
 };
 

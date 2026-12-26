@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QtConcurrent/QtConcurrentRun>
@@ -156,8 +157,16 @@ PackReview PackImport::run(const QString &cli, Action action, const QString &sou
         return fail(tr("The destination changed. Choose the pack again."));
     if (adding && !QDir().mkpath(folder.absolutePath()))
         return fail(tr("Could not create the parent folder. Check write access."));
-    QTemporaryDir staging(adding ? folder.absolutePath() + "/.klicky-import-XXXXXX"
-                                 : QDir::tempPath() + "/klicky-review-XXXXXX");
+    const auto parent = adding ? folder.absolutePath() : QDir::tempPath();
+    for (const auto &root : std::as_const(roots)) {
+        const QFileInfo location(root.toString());
+        if (!location.exists()) continue;
+        std::error_code ec;
+        if (std::filesystem::equivalent(location.filesystemFilePath(),
+                                        QFileInfo(parent).filesystemFilePath(), ec) || ec)
+            return fail(tr("The staging folder overlaps a sound library. Check the sound paths."));
+    }
+    QTemporaryDir staging(parent + "/.klicky-import-XXXXXX");
     if (!staging.isValid()) return fail(tr("Could not stage the pack. Check free space and access."));
 
     // Preserve flat companion files such as licenses. Refuse a partial import.
@@ -203,6 +212,11 @@ PackReview PackImport::run(const QString &cli, Action action, const QString &sou
         return fail(tr("Could not validate the pack. Run klicky validate-pack on the folder for details."));
     }
     if (adding) {
+        // Serialize Home writers across the final count, name check and rename.
+        QLockFile lock(parent + "/.klicky-import.lock");
+        lock.setStaleLockTime(0);
+        if (!lock.tryLock())
+            return fail(tr("Could not lock the library. Check permissions or retry after other imports."));
         // Another installation could have completed while the validator ran.
         if (const auto error = conflict(); !error.isEmpty()) return fail(error);
         if (!QDir().mkpath(result.folder) || linked(QFileInfo(result.folder))
@@ -219,15 +233,17 @@ PackImport::PackImport(const QString &cli) : cli(cli) {
         const auto result = watcher.result();
         notice = result.error;
         if (completed == Open) {
-            if (notice.isEmpty() && !QDesktopServices::openUrl(QUrl::fromLocalFile(result.folder)))
-                notice = tr("Could not open the pack folder.");
+            if (notice.isEmpty()) {
+                notice = QDesktopServices::openUrl(QUrl::fromLocalFile(result.folder))
+                    ? review.error : tr("Could not open the pack folder.");
+            }
         } else {
             review = result;
             installed = completed == Add && notice.isEmpty();
-            if (installed) notice = tr("Playback and settings are unchanged.");
-            else if (notice.isEmpty())
-                notice = tr("Validation passed. Add all %1 files?").arg(review.files.size());
         }
+        if (notice.isEmpty() && installed) notice = tr("Playback and settings are unchanged.");
+        else if (notice.isEmpty() && ready())
+            notice = tr("Validation passed. Add all %1 files?").arg(review.files.size());
         emit changed();
     });
 }
