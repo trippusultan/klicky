@@ -250,6 +250,10 @@ jobs:
           set matches (complete -C 'klicky validate-pack pa')
           test (count $matches) -eq 1; and string match -q 'pack*one*' -- $matches; or exit 1
           test -z "$(complete -C 'klicky validate-pack ./other pa')"; or exit 1
+          complete -C 'klicky validate-pack --bou' | string match -q -- '--bounded*'; or exit 1
+          set matches (complete -C 'klicky validate-pack --bounded pa')
+          test (count $matches) -eq 1; and string match -q 'pack*one*' -- $matches; or exit 1
+          test -z "$(complete -C 'klicky validate-pack --bounded ./other pa')"; or exit 1
           FISH
       - name: Check macOS menu bar helper
         if: matrix.os == 'macos-latest' && needs.scope.outputs.native == 'true'

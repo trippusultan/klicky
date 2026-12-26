@@ -118,9 +118,14 @@ is empty.
 .B list
 List user and system sound packs.
 .TP
-.BI validate-pack " DIRECTORY"
+.BI validate-pack " [\-\-bounded] DIRECTORY"
 Validate a sound-pack directory offline. Report success or exit nonzero with
 an error. The check does not start the engine or change settings.
+With
+.BR \-\-bounded ,
+check the proposed Unix playback limits and report the key count and decoded
+and prepared PCM byte counts. Without the flag the usual Unix format and
+slice rules apply.
 On macOS, use a private local copy and keep the files and their paths unchanged
 throughout validation. Otherwise, a device substituted between the file check
 and open can be opened before the change is detected.

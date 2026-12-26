@@ -13,7 +13,12 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
-#[cfg(any(target_os = "windows", feature = "pack-prototype"))]
+#[cfg(any(
+    target_os = "windows",
+    target_os = "linux",
+    target_os = "macos",
+    feature = "pack-prototype"
+))]
 #[path = "soundpack/bounded.rs"]
 mod bounded;
 

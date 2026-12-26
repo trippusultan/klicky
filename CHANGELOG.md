@@ -8,7 +8,7 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Add opt-in bounded sound-pack loading for Linux and macOS playback with the `pack-prototype` Cargo feature. Default playback and offline validation are unchanged ([#415](https://github.com/Muneer320/klicky/issues/415)).
+- Check the proposed Linux and macOS sound-pack limits with `klicky validate-pack --bounded DIRECTORY` before trying playback with the `pack-prototype` Cargo feature. Default playback and plain validation are unchanged ([#415](https://github.com/Muneer320/klicky/issues/415)).
 
 - Sample Linux process and main-thread CPU separately with a read-only diagnostic ([#424](https://github.com/Muneer320/klicky/issues/424)).
 

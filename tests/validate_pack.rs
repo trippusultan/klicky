@@ -34,9 +34,14 @@ impl Fixture {
     }
 
     fn validate(&self, directory: &Path) -> Output {
+        self.validate_with(directory, &[])
+    }
+
+    fn validate_with(&self, directory: &Path, flags: &[&str]) -> Output {
         let home = self.root.join("home");
         Command::new(env!("CARGO_BIN_EXE_klicky"))
             .arg("validate-pack")
+            .args(flags)
             .arg(directory)
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", home.join("config"))
@@ -46,6 +51,21 @@ impl Fixture {
             .env("LOCALAPPDATA", home.join("Local"))
             .output()
             .unwrap()
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    fn bounded(&self, directory: &Path, error: Option<&str>) -> String {
+        let out = self.validate_with(directory, &["--bounded"]);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let stdout = String::from_utf8(out.stdout).unwrap();
+        if let Some(reason) = error {
+            assert!(!out.status.success() && stdout.is_empty(), "{stdout}");
+            assert!(stderr.contains(reason), "expected {reason:?} in {stderr}");
+        } else {
+            assert!(out.status.success() && stderr.is_empty(), "{stderr}");
+            assert!(stdout.starts_with("Bounded check passed:"), "{stdout}");
+        }
+        stdout
     }
 
     /// Every file of the pack, so success and failure can be shown not to modify it.
@@ -165,6 +185,47 @@ fn unix_validation_preserves_legacy_slice_ranges() {
     fixture.untouched(&before);
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn bounded_check_counts_clipped_aliases_and_reports_errors_in_key_order() {
+    let fixture = Fixture::new();
+    fixture.write_config(r#"{"defines":{"B":[0,999999],"A":[0,999999]}}"#);
+    let before = fixture.snapshot();
+    let pack = klicky::SoundPack::load(&fixture.pack).unwrap();
+    let bytes = pack.samples["A"].len() * size_of::<i16>();
+    assert!(bytes > 0);
+    assert_eq!(
+        fixture.bounded(&fixture.pack, None).trim(),
+        format!(
+            "Bounded check passed: 2 keys, {bytes} decoded PCM bytes, {} prepared PCM bytes",
+            2 * bytes
+        )
+    );
+    fixture.untouched(&before);
+
+    // Adding one more alias must fail even though the player could share its storage.
+    let fits = 256 * 1024 * 1024 / bytes;
+    assert!((1..512).contains(&fits));
+    let mut entries: Vec<_> = (0..fits).map(|i| format!(r#""K{i}":[0,999999]"#)).collect();
+    fixture.write_config(&format!(r#"{{"defines":{{{}}}}}"#, entries.join(",")));
+    assert!(fixture
+        .bounded(&fixture.pack, None)
+        .contains(&format!("{} prepared PCM bytes", fits * bytes)));
+    entries.push(r#""extra":[0,999999]"#.to_owned());
+    fixture.write_config(&format!(r#"{{"defines":{{{}}}}}"#, entries.join(",")));
+    let before = fixture.snapshot();
+    fixture.bounded(&fixture.pack, Some("prepared PCM budget exceeded"));
+    fixture.untouched(&before);
+
+    fixture.write_config(r#"{"defines":{"Z":[0,0],"A":[999999,1]}}"#);
+    let before = fixture.snapshot();
+    fixture.bounded(
+        &fixture.pack,
+        Some(r#"empty or out-of-range sample for "A""#),
+    );
+    fixture.untouched(&before);
+}
+
 #[test]
 fn offline_file_limits_are_inclusive() {
     let fixture = Fixture::new();
@@ -181,6 +242,8 @@ fn offline_file_limits_are_inclusive() {
 
     #[cfg(feature = "pack-prototype")]
     klicky::SoundPack::load_budgeted(&fixture.pack, &|| false).unwrap();
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    fixture.bounded(&fixture.pack, None);
     config.push(b' ');
     fs::write(&path, config).unwrap();
     assert!(klicky::SoundPack::load(&fixture.pack).is_ok());
@@ -193,6 +256,8 @@ fn offline_file_limits_are_inclusive() {
     };
     #[cfg(feature = "pack-prototype")]
     rejects("1048576-byte sound-pack limit");
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    fixture.bounded(&fixture.pack, Some("1048576-byte sound-pack limit"));
     let limit_kind = if cfg!(windows) {
         "sound-pack"
     } else {
@@ -216,6 +281,8 @@ fn offline_file_limits_are_inclusive() {
     fixture.rejected(&fixture.pack, format_error);
     #[cfg(feature = "pack-prototype")]
     rejects("invalid or chained Ogg stream");
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    fixture.bounded(&fixture.pack, Some("invalid or chained Ogg stream"));
     fs::OpenOptions::new()
         .write(true)
         .open(&audio)
@@ -225,6 +292,8 @@ fn offline_file_limits_are_inclusive() {
     fixture.rejected(&fixture.pack, &format!("33554432-byte {limit_kind} limit"));
     #[cfg(feature = "pack-prototype")]
     rejects("33554432-byte sound-pack limit");
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    fixture.bounded(&fixture.pack, Some("33554432-byte sound-pack limit"));
 }
 
 #[cfg(feature = "pack-prototype")]
@@ -271,6 +340,8 @@ fn budgeted_playback_rejects_a_second_complete_ogg_stream() {
 
     first.extend_from_slice(&second);
     fs::write(&audio, first).unwrap();
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    fixture.bounded(&fixture.pack, Some("invalid or chained Ogg stream"));
     let err = load().err().expect("accepted a chained Ogg stream");
     assert!(
         format!("{err:#}").contains("invalid or chained Ogg stream"),
@@ -288,6 +359,8 @@ fn shipped_packs_load_and_validate_offline() {
             continue;
         }
         klicky::SoundPack::load(&dir).unwrap_or_else(|err| panic!("{}: {err:#}", dir.display()));
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        fixture.bounded(&dir, None);
         let output = fixture.validate(&dir);
         assert!(
             output.status.success(),
@@ -315,6 +388,7 @@ fn unix_validation_rejects_non_regular_input() {
 
     fs::remove_dir(&audio).unwrap();
     std::os::unix::fs::symlink(fixture.pack.join("config.json"), &audio).unwrap();
+    fixture.bounded(&fixture.pack, Some("input is not a regular file"));
     let output = fixture.validate(&fixture.pack);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("is not a regular file"));
@@ -344,6 +418,8 @@ fn playback_and_offline_pack_compatibility() {
         let before = fixture.snapshot();
         let pack = klicky::SoundPack::load(&fixture.pack)
             .unwrap_or_else(|err| panic!("{case}: regular loader: {err:#}"));
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        fixture.bounded(&fixture.pack, windows_error);
         #[cfg(feature = "pack-prototype")]
         match (
             klicky::SoundPack::load_budgeted(&fixture.pack, &|| false),
