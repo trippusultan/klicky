@@ -38,8 +38,10 @@ again. A single directory rename installs the pack without replacing an
 existing folder. Keep the library and its parent on the same filesystem.
 Finish any bundled pack updates before importing. The window checks for
 conflicts again after validation, but cannot lock external installers.
-If validation exceeds two minutes, run the CLI check separately on a local
-copy before retrying.
+Home stops each validation after two minutes. A separate CLI check can
+diagnose a slow pack, but cannot bypass that limit. If the CLI accepts the
+pack and Home still times out, follow the
+[manual installation guide](../../docs/SOUND_PACKS.md) instead.
 
 This first importer accepts flat folders with up to 64 regular files. The
 limits are 1 MiB for JSON, 32 MiB for audio and 4 MiB combined for other files
