@@ -41,9 +41,10 @@ stable `v*` release path.
    attempt. The revision comes from Git HEAD and must match the push SHA.
    `qualification_sha256` is the verified digest of `RELEASE-MANIFEST.json`.
    Each asset exposes only its filename, byte count and SHA-256 digest.
-   Before extracting any files, each handoff job checks those bytes, the
-   checkout tree, the run ID and the attempt again. Use the direct
-   handoff below to test the artifact before approving it.
+   Each handoff job downloads and unpacks the Actions artifact, then verifies
+   the payload bytes, checkout tree, run ID and attempt before extracting the
+   platform ZIP, DEB or source archive. Use the direct handoff below to test
+   the artifact before approving it.
 
 Only maintainers may enable publishing. Require immutable GitHub releases,
 reviewed workflow changes, protected master, and a dedicated `edge-publication`
