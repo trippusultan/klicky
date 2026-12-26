@@ -181,6 +181,7 @@ ApplicationWindow {
                 spacing: window.height < 480 ? 8 : 12
                 Label {
                     text: qsTr("Import a pack folder")
+                    Accessible.role: Accessible.Heading
                     font.bold: true
                     font.pixelSize: 22
                     color: window.ink
