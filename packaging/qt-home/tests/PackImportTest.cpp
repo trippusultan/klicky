@@ -8,6 +8,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextStream>
+#include <filesystem>
 
 // Run this executable as the child CLI. It has no access to a real engine.
 static int fixture(const QStringList &args, const QString &root) {
@@ -22,7 +23,7 @@ static int fixture(const QStringList &args, const QString &root) {
     }
     if (args == QStringList{"paths", "--json"}) {
         QJsonObject paths{{"schema_version", 1}, {"user_sounds_dir", folder},
-                          {"bundled_sounds_dirs", QJsonArray{root + "/bundled"}},
+                          {"bundled_sounds_dirs", QJsonArray{QDir().relativeFilePath(root + "/bundled")}},
                           {"package_private_root", QJsonValue::Null}};
         if (QFile::exists(root + "/store")) paths["package_private_root"] = root;
         QTextStream(stdout) << QJsonDocument(paths).toJson();
@@ -33,6 +34,7 @@ static int fixture(const QStringList &args, const QString &root) {
     if (!QFile::exists(staged + "/config.json") || !QFile::exists(staged + "/sound.ogg")
         || QFile::exists(root + "/invalid")) return 1;
     if (QFile::exists(root + "/race") && !QDir().mkpath(folder + "/Click")) return 3;
+    if (QFile::exists(root + "/bundle-race") && !QDir().mkpath(root + "/bundled/Click")) return 3;
     QTextStream(stdout) << "Sound pack is valid: " << staged << Qt::endl;
     return 0;
 }
@@ -107,6 +109,14 @@ private slots:
         QTRY_VERIFY(!importer.busy());
         QVERIFY(!importer.ready());
         QVERIFY(QDir().rmdir(source + "/nested"));
+        std::error_code ec;
+        std::filesystem::create_hard_link(QFileInfo(source + "/LICENSE.md").filesystemFilePath(),
+                                          QFileInfo(source + "/alias").filesystemFilePath(), ec);
+        QVERIFY(!ec);
+        importer.check(url);
+        QTRY_VERIFY(!importer.busy());
+        QVERIFY(!importer.ready());
+        QVERIFY(QFile::remove(source + "/alias"));
 #ifndef Q_OS_WIN
         QVERIFY(QFile::link(source + "/LICENSE.md", source + "/linked"));
         importer.check(url);
@@ -132,6 +142,15 @@ private slots:
         QTRY_VERIFY(!importer.busy());
         QVERIFY(!importer.added());
         QVERIFY(!QFile::exists(destination));
+        importer.check(url);
+        QTRY_VERIFY(importer.ready());
+        write(root.filePath("bundle-race"), "1");
+        importer.add();
+        QTRY_VERIFY(!importer.busy());
+        QVERIFY(!importer.added());
+        QVERIFY(!QFile::exists(destination));
+        QVERIFY(QDir().rmdir(root.filePath("bundled/Click")));
+        QVERIFY(QFile::remove(root.filePath("bundle-race")));
         importer.check(url);
         QTRY_VERIFY(importer.ready());
         write(root.filePath("race"), "1");

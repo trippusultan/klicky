@@ -10,6 +10,7 @@
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QtConcurrent/QtConcurrentRun>
+#include <filesystem>
 #include <utility>
 
 #ifdef Q_OS_WIN
@@ -61,7 +62,9 @@ bool command(const QString &cli, const QStringList &arguments, QByteArray &outpu
     });
 #endif
     process.start(cli, arguments);
-    if (!process.waitForStarted(3000) || !process.waitForFinished(15000)) {
+    const bool validating = arguments.first() == "validate-pack";
+    if (!process.waitForStarted(3000) || !process.waitForFinished(validating ? 120000 : 15000)) {
+        if (process.error() == QProcess::Timedout) output = "timeout";
         process.kill();
         process.waitForFinished(1000);
         return false;
@@ -113,31 +116,38 @@ PackReview PackImport::run(const QString &cli, Action action, const QString &sou
 
     auto roots = paths["bundled_sounds_dirs"].toArray();
     roots.append(result.folder);
+    // Configured search roots may be relative or network paths. Only inspect
+    // them for conflicts. Source and destination still require local paths.
+    auto conflict = [&]() -> QString {
 #ifdef Q_OS_WIN
-    // The engine refuses to enumerate more than 512 distinct packs. A duplicate
-    // also has to match its ordinal comparison on case-sensitive Windows folders.
-    if (!command(cli, {"list"}, output))
-        return fail(tr("Could not check the installed packs. Refresh the library and try again."));
-    const auto names = QString::fromUtf8(output).split('\n', Qt::SkipEmptyParts);
-    if (names.size() >= 512)
-        return fail(tr("The Windows library is full. Remove a pack before adding another."));
-    for (auto name : names) {
-        if (name.endsWith('\r')) name.chop(1);
-        const int order = CompareStringOrdinal(reinterpret_cast<LPCWCH>(name.utf16()), name.size(),
-            reinterpret_cast<LPCWCH>(result.name.utf16()), result.name.size(), TRUE);
-        if (!order || order == CSTR_EQUAL)
-            return fail(tr("A pack already uses that name. Rename your copy and try again."));
-    }
+        // The engine refuses to enumerate more than 512 distinct packs. A duplicate
+        // also has to match its ordinal comparison on case-sensitive Windows folders.
+        if (!command(cli, {"list"}, output))
+            return tr("Could not check the installed packs. Refresh the library and try again.");
+        const auto names = QString::fromUtf8(output).split('\n', Qt::SkipEmptyParts);
+        if (names.size() >= 512)
+            return tr("The Windows library is full. Remove a pack before adding another.");
+        for (auto name : names) {
+            if (name.endsWith('\r')) name.chop(1);
+            const int order = CompareStringOrdinal(reinterpret_cast<LPCWCH>(name.utf16()), name.size(),
+                reinterpret_cast<LPCWCH>(result.name.utf16()), result.name.size(), TRUE);
+            if (!order || order == CSTR_EQUAL)
+                return tr("A pack already uses that name. Rename your copy and try again.");
+        }
 #endif
-    for (const auto &root : std::as_const(roots)) {
-        if (!localPath(root.toString())) return fail(tr("Check the configured sound folders."));
-        const QFileInfo location(root.toString());
-        if (location.exists() && (!location.isDir() || !location.isReadable()))
-            return fail(tr("Could not check an existing sound folder. Check read access."));
-        const QFileInfo target(QDir(root.toString()).filePath(result.name));
-        if (target.exists() || linked(target))
-            return fail(tr("A pack already uses that name. Rename your copy and try again."));
-    }
+        for (const auto &root : std::as_const(roots)) {
+            if (root.toString().isEmpty()) return tr("Check the configured sound folders.");
+            const QFileInfo location(root.toString());
+            if (location.exists() && (!location.isDir() || !location.isReadable()))
+                return tr("Could not check an existing sound folder. Check read access.");
+            const QFileInfo target(QDir(root.toString()).filePath(result.name));
+            if (target.exists() || linked(target))
+                return tr("A pack already uses that name. Rename your copy and try again.");
+        }
+
+        return {};
+    };
+    if (const auto error = conflict(); !error.isEmpty()) return fail(error);
 
     // Keep incomplete folders out of discovery. Only confirmation creates the user root.
     const bool adding = action == Add;
@@ -157,7 +167,9 @@ PackReview PackImport::run(const QString &cli, Action action, const QString &sou
     while (files.hasNext()) {
         const auto entry = files.nextFileInfo();
         const QString name = entry.fileName();
-        if (linked(entry) || !entry.isFile() || result.files.size() >= 64)
+        std::error_code ec;
+        if (linked(entry) || !entry.isFile() || result.files.size() >= 64
+            || std::filesystem::hard_link_count(entry.filesystemFilePath(), ec) != 1 || ec)
             return fail(tr("Choose a folder with at most 64 regular files, no links or subfolders."));
         const bool config = name == "config.json", sound = name == "sound.ogg";
         const auto limit = config ? MiB : sound ? 32 * MiB : extra;
@@ -180,6 +192,7 @@ PackReview PackImport::run(const QString &cli, Action action, const QString &sou
         return fail(tr("The pack changed after review. Choose the folder again."));
     if (!command(cli, {"validate-pack", staging.path()}, output)
         || !output.startsWith("Sound pack is valid:")) {
+        if (output == "timeout") return fail(tr("Validation timed out. Try the CLI on a local copy."));
         // Do not echo decoder output, paths or user-supplied key names in the window.
         if (output.contains("config.json"))
             return fail(tr("Check config.json for valid JSON and key definitions."));
@@ -190,6 +203,8 @@ PackReview PackImport::run(const QString &cli, Action action, const QString &sou
         return fail(tr("Could not validate the pack. Run klicky validate-pack on the folder for details."));
     }
     if (adding) {
+        // Another installation could have completed while the validator ran.
+        if (const auto error = conflict(); !error.isEmpty()) return fail(error);
         if (!QDir().mkpath(result.folder) || linked(QFileInfo(result.folder))
             || !publishFolder(staging.path(), QDir(result.folder).filePath(result.name)))
             return fail(tr("Could not add the pack. Check for a name conflict or a read-only folder."));
