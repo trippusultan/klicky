@@ -1,0 +1,23 @@
+ok current updater / stopped
+ok current updater / running
+ok current updater / paused
+ok current updater / package-failure
+ok current updater / cancellation
+ok current updater / restart-failure
+ok current updater / pause-failure
+ok proposal / matching-once
+ok proposal / competing-claims
+ok proposal / wrong-owner
+ok proposal / wrong-service
+ok proposal / wrong-request
+ok proposal / wrong-generation
+ok proposal / wrong-child
+ok proposal / delayed-confirmation
+ok proposal / fence-stop
+ok proposal / fence-start
+ok proposal / fence-cancel
+ok proposal / missing-identity
+ok proposal / unsafe-runtime
+ok proposal / missing-runtime
+ok proposal / old-binary
+22 checks passed
