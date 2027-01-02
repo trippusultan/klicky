@@ -198,6 +198,7 @@ done
 # when its acknowledgement never reached the updater.
 original=$identity
 identity="$UID klicky request1 generation1 pid42 child1"
+expected=$'key-blocked\nack '"$identity"
 for scenario_name in lost-reply reused-pid manager-reload manager-crash daemon-exit cancel-first claim-first; do
     begin "$scenario_name"
     authorize
