@@ -21,11 +21,17 @@ order for stopped, running and paused sessions, package failure, SIGTERM,
 restart failure and Pause failure. A passing paused case reproduces the gap.
 The launcher still receives service start before pause.
 
-The other 15 cases exercise a proposed contract. A simulated manager binds
+The other 22 cases exercise a proposed contract. A simulated manager binds
 the request to an owner, service, generation and child nonce. The labels are
 fixed test data. A replacement child with a new nonce cannot claim the original
 request. Two child processes compete under flock. Only one may claim it.
 The winner must block a simulated key before acknowledging the request.
+
+The seven additional cases model lost replies, PID reuse, manager reload
+or crash, daemon exit and both lock orders for cancellation versus claim.
+The model assumes a surviving fence and a reliable child birth nonce.
+It cannot prove either property for an installed service. The original
+results.txt records the earlier 22-check WSL2 run only.
 
 Ambiguous stop, ambiguous start and cancellation each fence the request.
 The fixture attempts a retry, a late confirmation and a manual start. It

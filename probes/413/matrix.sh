@@ -74,7 +74,9 @@ transition() (
     case "$state/$1" in
         pending/start) echo start >>"$dir/dispatch"; echo starting ;;
         starting/confirmed) echo authorized ;;
-        starting/unknown|pending/unknown|authorized/unknown|authorized/cancel) echo fenced ;;
+        starting/unknown|pending/unknown|authorized/unknown|authorized/cancel|\
+        authorized/exit|authorized/reload|claimed/reload|claimed/exit|\
+        claimed/unknown|claimed/cancel) echo fenced ;;
         fenced/stopped-idle) echo retired ;;
         *) return 0 ;;
     esac >"$dir/next"
@@ -96,6 +98,7 @@ admit() (
     local state
     state=$(<"$dir/state")
     if [[ $state == retired && $1 == manual ]]; then
+        echo unpaused >"$dir/playback"
         echo normal >>"$dir/events"
         echo running >"$dir/state"
         key
@@ -191,6 +194,54 @@ for phase in stop start cancel; do
     pass
 done
 
+# Exercise both lock orders at admission. The child may have committed even
+# when its acknowledgement never reached the updater.
+original=$identity
+identity="$UID klicky request1 generation1 pid42 child1"
+for scenario_name in lost-reply reused-pid manager-reload manager-crash daemon-exit cancel-first claim-first; do
+    begin "$scenario_name"
+    authorize
+    gate
+    launch "$identity"
+    waiting=$child
+    case $scenario_name in
+        reused-pid)
+            # Same manager generation and numeric PID, different birth nonce.
+            admit "${identity% *} replacement"
+            check "$(<"$dir/events")" ''
+            transition exit ;;
+        manager-reload) transition reload ;;
+        cancel-first) transition cancel ;;
+        *)
+            release "$waiting"
+            check "$(<"$dir/events")" "$expected"
+            case $scenario_name in
+                lost-reply) transition unknown ;;
+                manager-crash) transition reload ;;
+                daemon-exit) transition exit ;;
+                claim-first) transition cancel ;;
+            esac ;;
+    esac
+    case $scenario_name in
+        reused-pid|manager-reload|cancel-first) release "$waiting"; before='' ;;
+        *) before=$expected ;;
+    esac
+    transition start
+    transition confirmed
+    transition stopped-with-job
+    admit "$identity"
+    admit manual
+    check "$(<"$dir/dispatch")" start
+    check "$(<"$dir/events")" "$before"
+    check "$(<"$dir/state")" fenced
+    transition stopped-idle
+    admit "$identity"
+    admit manual
+    check "$(<"$dir/events")" "${before:+$before$'\n'}"$'normal\nkey-played'
+    pass
+done
+
+identity=$original
 begin missing-identity
 authorize
 admit ''

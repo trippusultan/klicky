@@ -1,0 +1,20 @@
+name: Admission fixture
+on:
+  push:
+    branches: [test/wsl2-admission-413]
+permissions:
+  contents: read
+jobs:
+  matrix:
+    if: github.repository == 'trippusultan/klicky'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          bash -n probes/413/matrix.sh
+          for run in {1..10}; do
+            timeout 30 bash probes/413/matrix.sh
+          done
